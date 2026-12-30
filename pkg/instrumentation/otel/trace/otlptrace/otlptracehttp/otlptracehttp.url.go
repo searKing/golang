@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
@@ -17,6 +18,11 @@ import (
 )
 
 // URLOpener opens OTLP Trace HTTP URLs like "otlp-http://endpoint:4318/v1/traces".
+// Query parameters:
+//   - insecure: use HTTP instead of HTTPS when true
+//   - compression: gzip or none
+//   - no_proxy: disable proxy when true
+//   - headers: JSON object of request headers
 type URLOpener struct {
 	// Options specifies the options to pass to OpenExporter.
 	Options []Option
@@ -27,6 +33,7 @@ func (o *URLOpener) Scheme() string { return "otlp-http" }
 
 // OpenExporterURL opens a trace.SpanExporter based on u.
 func (o *URLOpener) OpenExporterURL(ctx context.Context, u *url.URL) (sdktrace.SpanExporter, error) {
+	u = u.Clone()
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""
@@ -38,7 +45,7 @@ func (o *URLOpener) OpenExporterURL(ctx context.Context, u *url.URL) (sdktrace.S
 		}
 		u.Scheme = scheme
 	}
-	opts := o.Options
+	opts := slices.Clone(o.Options)
 	{
 		var otlpOpts []otlptracehttp.Option
 		otlpOpts = append(otlpOpts, otlptracehttp.WithEndpointURL(u.String()))
@@ -94,11 +101,9 @@ func parseOtlpOpts(q url.Values, opts ...otlptracehttp.Option) ([]otlptracehttp.
 		q.Del("no_proxy")
 	}
 	{
-		v := q["headers"]
 		headers := make(map[string]string)
-		for _, data := range v {
-			err := json.Unmarshal([]byte(data), &headers)
-			if err != nil {
+		for _, data := range q["headers"] {
+			if err := json.Unmarshal([]byte(data), &headers); err != nil {
 				return nil, fmt.Errorf("unknown query parameter headers: %w", err)
 			}
 		}

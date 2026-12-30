@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -16,7 +17,13 @@ import (
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 )
 
-// URLOpener opens OTLP Metric HTTP URLs like "http://endpoint:4318/v1/metrics?compression=gzip&temporality_selector=delta".
+// URLOpener opens OTLP Metric HTTP URLs like "otlp-http://endpoint:4318/v1/metrics?compression=gzip&temporality_selector=delta".
+// Query parameters:
+//   - insecure: use HTTP instead of HTTPS when true
+//   - compression: gzip or none
+//   - temporality_selector: delta, cumulative, or default
+//   - headers: JSON object of request headers
+//   - periodic_reader_interval: JSON duration in nanoseconds
 type URLOpener struct {
 	// Options specifies the options to pass to OpenExporter.
 	Options []Option
@@ -27,6 +34,7 @@ func (o *URLOpener) Scheme() string { return "otlp-http" }
 
 // OpenReaderURL opens a metric.Reader based on u.
 func (o *URLOpener) OpenReaderURL(ctx context.Context, u *url.URL) (sdkmetric.Reader, error) {
+	u = u.Clone()
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""
@@ -39,7 +47,7 @@ func (o *URLOpener) OpenReaderURL(ctx context.Context, u *url.URL) (sdkmetric.Re
 		u.Scheme = scheme
 	}
 
-	opts := o.Options
+	opts := slices.Clone(o.Options)
 	{
 		var otlpOpts []otlpmetrichttp.Option
 		otlpOpts = append(otlpOpts, otlpmetrichttp.WithEndpointURL(u.String()))
@@ -106,6 +114,13 @@ func parseOtlpOpts(q url.Values, opts ...otlpmetrichttp.Option) ([]otlpmetrichtt
 			return nil, fmt.Errorf("unknown query parameter temporality_selector: %s", v)
 		}
 		q.Del("temporality_selector")
+	}
+	{
+		headers, err := url_.ParseHeadersFromValues(q, "headers")
+		if err == nil && len(headers) > 0 {
+			opts = append(opts, otlpmetrichttp.WithHeaders(headers))
+		}
+		q.Del("headers")
 	}
 	return opts, nil
 }

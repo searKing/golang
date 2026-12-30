@@ -7,6 +7,7 @@ package prometheusmetric
 import (
 	"context"
 	"net/url"
+	"slices"
 
 	"github.com/prometheus/otlptranslator"
 	slices_ "github.com/searKing/golang/go/exp/slices"
@@ -17,7 +18,13 @@ import (
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 )
 
-// URLOpener opens Prometheus Metric URLs like "http://endpoint?deny_keys=[]".
+// URLOpener opens Prometheus metric URLs like "prometheus://endpoint?namespace=dobby".
+// Query parameters:
+//   - namespace: Prometheus namespace
+//   - deny_keys: resource keys to drop
+//   - allow_keys: resource keys to keep
+//   - no_counter_suffixes, no_scope_info, no_target_info, no_units: disable the matching Prometheus output
+//   - translation_strategy: OpenTelemetry-to-Prometheus name translation
 type URLOpener struct {
 	// Options specifies the options to pass to OpenReader.
 	Options []Option
@@ -28,7 +35,8 @@ func (o *URLOpener) Scheme() string { return "prometheus" }
 
 // OpenReaderURL opens a metric.Exporter based on u.
 func (o *URLOpener) OpenReaderURL(ctx context.Context, u *url.URL) (sdkmetric.Reader, error) {
-	opts := o.Options
+	u = u.Clone()
+	opts := slices.Clone(o.Options)
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""

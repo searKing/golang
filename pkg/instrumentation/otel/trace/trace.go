@@ -7,7 +7,6 @@ package trace
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/url"
 
 	"go.opentelemetry.io/otel"
@@ -19,6 +18,10 @@ import (
 	"github.com/searKing/golang/pkg/instrumentation/otel/trace/processor"
 )
 
+// NewTracerProvider returns a TracerProvider configured by options.
+// It registers a global TextMapPropagator for TraceContext and Baggage.
+// It does not call [otel.SetTracerProvider]. The returned provider records
+// spans only after the caller installs it.
 func NewTracerProvider(ctx context.Context, options ...Option) (*sdktrace.TracerProvider, error) {
 	var o option
 	o.SetDefaults()
@@ -105,10 +108,8 @@ func createExporters(ctx context.Context, opts ...Option) ([]sdktrace.SpanExport
 }
 
 func initPassthroughGlobals() {
-	// We explicitly DO NOT set the global TracerProvider using otel.SetTracerProvider().
-	// The unset TracerProvider returns a "non-recording" span, but still passes through context.
-	// See also: https://github.com/open-telemetry/opentelemetry-go-contrib/blob/main/examples/passthrough
-	slog.Info(`Register a global TextMapPropagator, but do not register a global TracerProvider to be in "passthrough" mode.`)
-	slog.Info(`The "passthrough" mode propagates the TraceContext and Baggage, but does not record spans.`)
+	// Do not call otel.SetTracerProvider. The unset TracerProvider returns a
+	// non-recording span and still passes context through.
+	// See https://github.com/open-telemetry/opentelemetry-go-contrib/blob/main/examples/passthrough
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 }

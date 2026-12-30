@@ -13,6 +13,9 @@ import (
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 )
 
+// NewMeterProvider returns a MeterProvider configured by options.
+// It does not call otel.SetMeterProvider. The returned provider records
+// metrics only after the caller installs it.
 func NewMeterProvider(ctx context.Context, options ...Option) (*metric.MeterProvider, error) {
 	var o option
 	o.SetDefaults()

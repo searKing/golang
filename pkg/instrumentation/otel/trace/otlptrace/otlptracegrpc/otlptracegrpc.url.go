@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -16,7 +17,12 @@ import (
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 )
 
-// URLOpener opens OTLP Trace gRPC URLs like "http://endpoint:4317?compression=gzip".
+// URLOpener opens OTLP Trace gRPC URLs like "otlp-grpc://endpoint:4317?compression=gzip".
+// Query parameters:
+//   - insecure: use HTTP instead of HTTPS when true
+//   - compression: gzip or none
+//   - no_proxy: disable proxy when true
+//   - headers: JSON object of request headers
 type URLOpener struct {
 	// Options specifies the options to pass to OpenExporter.
 	Options []Option
@@ -27,6 +33,7 @@ func (o *URLOpener) Scheme() string { return "otlp-grpc" }
 
 // OpenExporterURL opens a trace.SpanExporter based on u.
 func (o *URLOpener) OpenExporterURL(ctx context.Context, u *url.URL) (sdktrace.SpanExporter, error) {
+	u = u.Clone()
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""
@@ -38,7 +45,7 @@ func (o *URLOpener) OpenExporterURL(ctx context.Context, u *url.URL) (sdktrace.S
 		}
 		u.Scheme = scheme
 	}
-	opts := o.Options
+	opts := slices.Clone(o.Options)
 	{
 		var otlpOpts []otlptracegrpc.Option
 		otlpOpts = append(otlpOpts, otlptracegrpc.WithEndpointURL(u.String()))
@@ -91,6 +98,13 @@ func parseOtlpOpts(q url.Values, opts ...otlptracegrpc.Option) ([]otlptracegrpc.
 			opts = append(opts, otlptracegrpc.WithDialOption(grpc.WithNoProxy()))
 		}
 		q.Del("no_proxy")
+	}
+	{
+		headers, err := url_.ParseHeadersFromValues(q, "headers")
+		if err == nil && len(headers) > 0 {
+			opts = append(opts, otlptracegrpc.WithHeaders(headers))
+		}
+		q.Del("headers")
 	}
 	return opts, nil
 }

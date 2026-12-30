@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"slices"
 
 	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -16,7 +17,11 @@ import (
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 )
 
-// URLOpener opens stdout Metric URLs like "http://localhost?allow_stdout&pretty_print&no_timestamps".
+// URLOpener opens stdout trace URLs like "stdout://localhost?allow_stdout&pretty_print&no_timestamps".
+// Query parameters:
+//   - allow_stdout: write spans to stdout when true; otherwise discard
+//   - pretty_print: pretty-print JSON when true
+//   - no_timestamps: omit timestamps when true
 type URLOpener struct {
 	// Options specifies the options to pass to OpenExporter.
 	Options []Option
@@ -27,11 +32,12 @@ func (o *URLOpener) Scheme() string { return "stdout" }
 
 // OpenExporterURL opens a trace.Exporter based on u.
 func (o *URLOpener) OpenExporterURL(ctx context.Context, u *url.URL) (sdktrace.SpanExporter, error) {
+	u = u.Clone()
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""
 
-	opts := o.Options
+	opts := slices.Clone(o.Options)
 	{
 		stdoutOpts, err := parseStdoutOpts(q)
 		if err != nil {

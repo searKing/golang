@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"slices"
 
 	"go.opentelemetry.io/otel/exporters/stdout/stdoutmetric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -16,7 +17,12 @@ import (
 	url_ "github.com/searKing/golang/pkg/instrumentation/otel/url"
 )
 
-// URLOpener opens stdout Metric URLs like "http://localhost?allow_stdout&pretty_print&no_timestamps&periodic_reader_interval=60s".
+// URLOpener opens stdout metric URLs like "stdout://localhost?allow_stdout&pretty_print&no_timestamps&periodic_reader_interval=60000000000".
+// Query parameters:
+//   - allow_stdout: write metrics to stdout when true; otherwise discard
+//   - pretty_print: pretty-print JSON when true
+//   - no_timestamps: omit timestamps when true
+//   - periodic_reader_interval: JSON duration in nanoseconds
 type URLOpener struct {
 	// Options specifies the options to pass to OpenReaderURL.
 	Options []Option
@@ -27,11 +33,12 @@ func (o *URLOpener) Scheme() string { return "stdout" }
 
 // OpenReaderURL opens a metric.Reader based on u.
 func (o *URLOpener) OpenReaderURL(ctx context.Context, u *url.URL) (sdkmetric.Reader, error) {
+	u = u.Clone()
 	q := u.Query()
 	u.RawQuery = ""
 	u.RawFragment = ""
 
-	opts := o.Options
+	opts := slices.Clone(o.Options)
 	{
 		stdoutOpts, err := parseStdoutOpts(q)
 		if err != nil {
