@@ -10,7 +10,7 @@ require (
 	golang.org/x/time v0.11.0
 )
 
-require golang.org/x/text v0.37.0 // indirect
+require golang.org/x/text v0.39.0 // indirect
 
 // v1.2.148 was published with incorrect commit author metadata.
 retract v1.2.148
